@@ -64,7 +64,7 @@ def _paths():
     if not _PATHS:
         env = os.environ.get("CNLPMODELS_PATH", "")
         if env:
-            _PATHS[:] = env.split(":")
+            _PATHS[:] = env.split(os.pathsep)
     return _PATHS
 
 
@@ -86,16 +86,18 @@ def lib(name):
                 if os.path.isfile(cand):
                     _LIBS[name] = load(cand)
                     return _LIBS[name]
-        where = ":".join(_paths()) or "empty — call set_path() or set CNLPMODELS_PATH"
+        where = os.pathsep.join(_paths()) or "empty — call set_path() or set CNLPMODELS_PATH"
         raise FileNotFoundError(f"{fname} not found on the cnlplib path ({where})")
     return _LIBS[name]
 
 
 def load(path):
     """dlopen the shared library (RTLD_LOCAL | RTLD_DEEPBIND, so its bundled
-    runtime does not leak symbols into — or take them from — the process)."""
-    flags = os.RTLD_LOCAL | getattr(os, "RTLD_DEEPBIND", 0)
-    return ctypes.CDLL(os.fspath(path), mode=flags)
+    runtime does not leak symbols into — or take them from — the process). Windows has
+    neither flag; the library is opened by its absolute path, so the DLLs next to it
+    are found."""
+    flags = getattr(os, "RTLD_LOCAL", 0) | getattr(os, "RTLD_DEEPBIND", 0)
+    return ctypes.CDLL(os.path.abspath(os.fspath(path)), mode=flags)
 
 
 # `@name` resolves on the search path; any other string is a filesystem path,
